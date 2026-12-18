@@ -15,5 +15,5 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  ...(process.env.RENDER ? { nitro: { preset: "node-server" } } : {}),
+  ...(process.env["RENDER"] ? { nitro: { preset: "node-server" } } : {}),
 });
