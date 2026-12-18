@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797490132552,
+      "tag": "0000_mediconnect_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797490424871,
+      "tag": "0001_mediconnect_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797491001195,
+      "tag": "0002_restrict_platform_settings_read",
+      "breakpoints": true
+    }
+  ]
+}
