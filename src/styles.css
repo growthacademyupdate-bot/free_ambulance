@@ -162,6 +162,10 @@
 }
 
 @layer base {
+  html {
+    font-size: 112.5%; /* 18px base (16px * 1.125) */
+  }
+
   * {
     border-color: var(--color-border);
   }
