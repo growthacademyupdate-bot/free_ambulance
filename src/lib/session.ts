@@ -1,5 +1,8 @@
-import { supabase } from "@/integrations/supabase/client";
-import { DEMO_LOGINS, type DemoLoginRole } from "@/lib/demo-logins";
+import {
+  DEMO_LOGINS,
+  getRegisteredDemoUsers,
+  type DemoDashboardRole,
+} from "@/lib/demo-logins";
 import type { Role } from "@/lib/format";
 
 export interface SessionInfo {
@@ -16,21 +19,46 @@ export const DEMO_SESSION_KEY = "mediconnect-demo-session-v1";
 
 function getLocalDemoSession(): SessionInfo | null {
   if (typeof window === "undefined") return null;
-  const role = window.localStorage.getItem(DEMO_SESSION_KEY);
-  if (!role) return null;
-  const login = DEMO_LOGINS.find((item) => item.role === role);
-  if (!login) return null;
-  return {
-    userId: `demo-${login.role}`,
-    email: login.username,
-    fullName: login.fullName,
-    roles: [login.role],
-    isDemo: true,
-  };
+  const stored = window.localStorage.getItem(DEMO_SESSION_KEY);
+  if (!stored) return null;
+
+  if (stored === "super_admin") {
+    return {
+      userId: "demo-super_admin",
+      email: "admin@mediconnect.local",
+      fullName: "Super Admin",
+      roles: ["super_admin"],
+      isDemo: true,
+    };
+  }
+
+  const login = DEMO_LOGINS.find((item) => item.role === stored);
+  if (login) {
+    return {
+      userId: `demo-${login.role}`,
+      email: login.username,
+      fullName: login.fullName,
+      roles: [login.role],
+      isDemo: true,
+    };
+  }
+
+  const registered = getRegisteredDemoUsers().find((u) => u.id === stored || u.email === stored);
+  if (registered) {
+    return {
+      userId: registered.id,
+      email: registered.email,
+      fullName: registered.fullName,
+      roles: [registered.role],
+      isDemo: true,
+    };
+  }
+
+  return null;
 }
 
-export function saveDemoSession(role: DemoLoginRole) {
-  window.localStorage.setItem(DEMO_SESSION_KEY, role);
+export function saveDemoSession(roleOrUserId: DemoDashboardRole | string) {
+  window.localStorage.setItem(DEMO_SESSION_KEY, roleOrUserId);
 }
 
 export function clearDemoSession() {
@@ -38,21 +66,7 @@ export function clearDemoSession() {
 }
 
 export async function fetchSession(): Promise<SessionInfo | null> {
-  const demoSession = getLocalDemoSession();
-  if (demoSession) return demoSession;
-  const { data } = await supabase.auth.getUser();
-  const user = data.user;
-  if (!user) return null;
-  const [roles, profile] = await Promise.all([
-    supabase.from("user_roles").select("role").eq("user_id", user.id),
-    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
-  ]);
-  return {
-    userId: user.id,
-    email: user.email ?? "",
-    fullName: profile.data?.full_name || user.email || "Account",
-    roles: (roles.data ?? []).map((r) => r.role),
-  };
+  return getLocalDemoSession();
 }
 
 export const sessionQuery = {

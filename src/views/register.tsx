@@ -1,16 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Ambulance, Gift, Hospital, IdCard, Loader2, MailCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Ambulance, Gift, Hospital, IdCard, Loader2, UserRound, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/common";
 import { SiteLayout } from "@/components/site/SiteLayout";
-import { supabase } from "@/integrations/supabase/client";
+import { registerDemoUser } from "@/lib/demo-logins";
 import { field, rawField } from "@/lib/db";
 import { AppLink, useAppNavigate, useAppSearchParams } from "@/lib/navigation";
-import { homeFor, sessionQuery } from "@/lib/session";
+import { homeFor, saveDemoSession, sessionQuery } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 type SignupRole = "patient" | "hospital" | "provider" | "driver" | "referral";
@@ -37,7 +37,6 @@ export function RegisterPage() {
   const searchRole = search.get("role") ?? undefined;
   const [role, setRole] = useState<SignupRole>(isSignupRole(searchRole) ? searchRole : "patient");
   const [busy, setBusy] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
 
   useEffect(() => {
     if (isSignupRole(searchRole)) setRole(searchRole);
@@ -57,58 +56,23 @@ export function RegisterPage() {
       return;
     }
     setBusy(true);
-    const { data, error } = await supabase.auth.signUp({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth`,
-        data: {
-          role,
-          full_name: parsed.data.full_name,
-          phone: parsed.data.phone,
-          address: field(form, "address"),
-          city: field(form, "city"),
-          state: field(form, "state"),
-          emergency_contact_name: field(form, "emergency_contact_name"),
-          emergency_contact_phone: field(form, "emergency_contact_phone"),
-          organisation: field(form, "organisation"),
-          referral_code: field(form, "referral_code"),
-        },
-      },
-    });
-    setBusy(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    if (data.session) {
+    try {
+      const user = registerDemoUser({
+        role,
+        email: parsed.data.email,
+        password: parsed.data.password,
+        fullName: parsed.data.full_name,
+        phone: parsed.data.phone,
+      });
+      saveDemoSession(user.id);
       const next = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+      setBusy(false);
+      toast.success("Demo account created!");
       navigate({ to: next ? homeFor(next.roles) : "/" });
-      return;
+    } catch (error) {
+      setBusy(false);
+      toast.error(error instanceof Error ? error.message : "Could not create demo account.");
     }
-    setSentTo(parsed.data.email);
-  }
-
-  if (sentTo) {
-    return (
-      <SiteLayout>
-        <div className="mx-auto max-w-lg px-4 py-16 sm:px-6">
-          <Card className="text-center shadow-soft">
-            <CardContent className="space-y-4 p-8">
-              <MailCheck className="mx-auto size-10 text-teal" />
-              <h1 className="text-2xl font-bold">Check your email</h1>
-              <p className="text-sm text-muted-foreground">
-                We sent a confirmation link to <span className="font-medium text-foreground">{sentTo}</span>.
-                Open it to activate your account, then log in.
-              </p>
-              <Button asChild>
-                <AppLink to="/auth">Go to login</AppLink>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </SiteLayout>
-    );
   }
 
   return (

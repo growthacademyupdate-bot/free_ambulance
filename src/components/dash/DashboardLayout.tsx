@@ -20,7 +20,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "@/components/Logo";
-import { supabase } from "@/integrations/supabase/client";
 import { AppLink, useAppLocation, useAppNavigate } from "@/lib/navigation";
 import { ROLE_LABEL, type Role } from "@/lib/format";
 import { clearDemoSession, primaryRole, type SessionInfo } from "@/lib/session";
@@ -127,8 +126,7 @@ export function DashboardLayout({ session, children }: { session: SessionInfo; c
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
-    if (session.isDemo) clearDemoSession();
-    await supabase.auth.signOut();
+    clearDemoSession();
     navigate({ to: "/auth", replace: true });
   }
 

@@ -5,24 +5,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/common";
 import { SiteLayout } from "@/components/site/SiteLayout";
-import { supabase } from "@/integrations/supabase/client";
+import { updateDemoUserPassword } from "@/lib/demo-logins";
 import { rawField } from "@/lib/db";
 import { AppLink, useAppNavigate } from "@/lib/navigation";
 
 export function ResetPasswordPage() {
   const navigate = useAppNavigate();
   const [ready, setReady] = useState<"checking" | "yes" | "no">("checking");
+  const [resetEmail, setResetEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const fromLink = window.location.hash.includes("type=recovery");
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setReady("yes");
-    });
-    void supabase.auth.getSession().then(({ data: s }) => {
-      setReady((r) => (r === "yes" ? r : s.session && fromLink ? "yes" : s.session ? "yes" : "no"));
-    });
-    return () => data.subscription.unsubscribe();
+    const email = window.sessionStorage.getItem("mediconnect-demo-reset-email");
+    setResetEmail(email);
+    setReady(email ? "yes" : "no");
   }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -34,13 +30,12 @@ export function ResetPasswordPage() {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    setBusy(false);
-    if (error) {
-      toast.error(error.message);
-      return;
+    if (resetEmail) {
+      updateDemoUserPassword(resetEmail, password);
+      window.sessionStorage.removeItem("mediconnect-demo-reset-email");
     }
-    toast.success("Your password has been changed.");
+    setBusy(false);
+    toast.success("Your demo password has been changed.");
     navigate({ to: "/auth" });
   }
 

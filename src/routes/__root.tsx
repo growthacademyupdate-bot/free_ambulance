@@ -14,9 +14,7 @@ import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { AppNavigationProvider } from "@/lib/navigation";
-import { SESSION_KEY } from "@/lib/session";
 
 function NotFoundComponent() {
   return (
@@ -138,19 +136,6 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      if (event === "SIGNED_OUT") {
-        queryClient.setQueryData(SESSION_KEY, null);
-      } else {
-        void queryClient.invalidateQueries();
-      }
-      void router.invalidate();
-    });
-    return () => data.subscription.unsubscribe();
-  }, [queryClient, router]);
 
   const pathname = useLocation({ select: (location) => location.pathname });
   const hashValue = useLocation({ select: (location) => location.hash });

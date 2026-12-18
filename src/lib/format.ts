@@ -1,12 +1,17 @@
 import { format } from "date-fns";
 import { z } from "zod";
-import type { Database } from "@/integrations/supabase/types";
 
-export type Role = Database["public"]["Enums"]["app_role"];
-export type BookingStatus = Database["public"]["Enums"]["booking_status"];
-export type Category = Database["public"]["Enums"]["ambulance_category"];
-export type Tables<T extends keyof Database["public"]["Tables"]> =
-  Database["public"]["Tables"][T]["Row"];
+export type Role = "super_admin" | "hospital" | "provider" | "driver" | "patient" | "referral";
+export type BookingStatus =
+  | "requested"
+  | "driver_assigned"
+  | "driver_reached"
+  | "patient_picked_up"
+  | "reached_hospital"
+  | "completed"
+  | "cancelled"
+  | "pending_payment";
+export type Category = "basic" | "bls" | "als" | "icu" | "neonatal" | "cardiac";
 
 const inrFmt = new Intl.NumberFormat("en-IN", {
   style: "currency",

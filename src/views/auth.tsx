@@ -20,10 +20,9 @@ import {
   getDemoLogin,
   type DemoDashboardRole,
 } from "@/lib/demo-logins";
-import { supabase } from "@/integrations/supabase/client";
 import { field, rawField } from "@/lib/db";
 import { AppLink, useAppNavigate, useAppSearchParams } from "@/lib/navigation";
-import { homeFor, loginToEmail, saveDemoSession, sessionQuery } from "@/lib/session";
+import { homeFor, saveDemoSession, sessionQuery } from "@/lib/session";
 
 function isDemoDashboardRole(value: unknown): value is DemoDashboardRole {
   return typeof value === "string" && DEMO_DASHBOARD_OPTIONS.some((option) => option.role === value);
@@ -42,22 +41,20 @@ type DefaultAdminLogin =
   | null;
 
 function ForgotPassword() {
+  const navigate = useAppNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     const email = field(new FormData(e.currentTarget), "reset_email");
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setBusy(false);
-    if (error) {
-      toast.error(error.message);
-      return;
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem("mediconnect-demo-reset-email", email.trim().toLowerCase());
     }
-    toast.success("If that email has an account, a reset link is on its way.");
+    setBusy(false);
+    toast.success("Demo mode: reset link ready. Choose your new password.");
     setOpen(false);
+    navigate({ to: "/reset-password" });
   }
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -128,44 +125,20 @@ export function AuthPage({
     const username = field(form, "login");
     const password = rawField(form, "password");
     setBusy(true);
-    if (
-      demoRole === "super_admin" &&
-      defaultAdmin.data?.status === "local-unverified" &&
-      username.trim() === defaultAdmin.data.username &&
-      password === defaultAdmin.data.password
-    ) {
-      setBusy(false);
-      navigate({ to: "/admin-demo" });
-      return;
-    }
     const demoLogin = authenticateDemoLogin(username, password);
-    if (demoLogin) {
-      saveDemoSession(demoLogin.role);
-      const demoSession = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+    if (!demoLogin) {
       setBusy(false);
-      if (!demoSession) {
-        toast.error("The local demo session could not be created.");
-        return;
-      }
-      navigate({ to: homeFor(demoSession.roles) });
+      toast.error("The login details are not correct.");
       return;
     }
-    const { error } = await supabase.auth.signInWithPassword({
-      email: loginToEmail(username),
-      password,
-    });
-    if (error) {
-      setBusy(false);
-      toast.error(
-        error.message === "Email not confirmed"
-          ? "Please confirm your email first — check your inbox for the link."
-          : "The login details are not correct.",
-      );
-      return;
-    }
-    const next = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+    saveDemoSession("userId" in demoLogin && demoLogin.userId ? demoLogin.userId : demoLogin.role);
+    const demoSession = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
     setBusy(false);
-    navigate({ to: next ? homeFor(next.roles) : "/" });
+    if (!demoSession) {
+      toast.error("The local demo session could not be created.");
+      return;
+    }
+    navigate({ to: homeFor(demoSession.roles) });
   }
 
   return (
@@ -207,9 +180,7 @@ export function AuthPage({
                           </p>
                         </div>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          {defaultAdmin.data.status === "local-unverified"
-                            ? "Local development defaults. Connect the Supabase service role key to initialize and verify this account."
-                            : "Shown until the Super Admin changes the password under My account."}
+                          Demo Super Admin credentials for local and preview access.
                         </p>
                       </div>
                       <Button type="button" variant="outline" size="sm" onClick={fillAdminCredentials}>
@@ -227,7 +198,7 @@ export function AuthPage({
                           <p>Username: <code className="rounded bg-background px-1.5 py-0.5 font-semibold">{selectedDemoLogin.username}</code></p>
                           <p>Password: <code className="rounded bg-background px-1.5 py-0.5 font-semibold">{selectedDemoLogin.password}</code></p>
                         </div>
-                        <p className="mt-2 text-xs text-muted-foreground">Local demo only. This account does not authenticate with Supabase.</p>
+                        <p className="mt-2 text-xs text-muted-foreground">Demo mode credentials — stored locally in your browser.</p>
                       </div>
                       <Button type="button" variant="outline" size="sm" onClick={fillSelectedDemoLogin}>
                         Use
